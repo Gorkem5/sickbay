@@ -16,6 +16,7 @@ const USAGE: &str = "sickbay - repair triage rules for returned library books
 usage:
   sickbay run <rules.sb> <books.csv> [--year N]
   sickbay check <rules.sb>
+  sickbay why <rules.sb> <books.csv> <book id> [--year N]
 ";
 
 struct Opts {
@@ -79,6 +80,24 @@ fn check_cmd(opts: &Opts) -> Result<i32, String> {
     Ok(if errors > 0 { 1 } else { 0 })
 }
 
+fn why_cmd(opts: &Opts) -> Result<i32, String> {
+    if opts.positional.len() != 4 {
+        return Err("why needs <rules.sb> <books.csv> <book id>".into());
+    }
+    let prog = load_program(&opts.positional[1])?;
+    let csv = fs::read_to_string(&opts.positional[2]).map_err(|e| format!("{}: {}", opts.positional[2], e))?;
+    let books = book::parse_books(&csv).map_err(|e| format!("{}: {}", opts.positional[2], e))?;
+    let id = &opts.positional[3];
+    let b = books
+        .iter()
+        .find(|b| b.id.eq_ignore_ascii_case(id))
+        .ok_or_else(|| format!("no book with id '{}' in {}", id, opts.positional[2]))?;
+    let it = interp::Interp::new(&prog, opts.year).map_err(|e| format!("{}: {}", opts.positional[1], e))?;
+    let outcome = it.triage(b).map_err(|e| format!("{}: {}", opts.positional[1], e))?;
+    print!("{}", report::why(b, &outcome, opts.year));
+    Ok(0)
+}
+
 fn run(opts: &Opts) -> Result<i32, String> {
     if opts.positional.len() != 3 {
         return Err("run needs <rules.sb> <books.csv>".into());
@@ -125,6 +144,7 @@ fn main() {
     let result = match cmd {
         "run" => run(&opts),
         "check" => check_cmd(&opts),
+        "why" => why_cmd(&opts),
         "" | "help" => {
             print!("{}", USAGE);
             Ok(0)
