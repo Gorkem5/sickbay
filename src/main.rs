@@ -14,7 +14,7 @@ use std::process;
 const USAGE: &str = "sickbay - repair triage rules for returned library books
 
 usage:
-  sickbay run <rules.sb> <books.csv> [--year N]
+  sickbay run <rules.sb> <books.csv> [--year N] [--format text|csv|json]
   sickbay check <rules.sb>
   sickbay why <rules.sb> <books.csv> <book id> [--year N]
 ";
@@ -22,10 +22,11 @@ usage:
 struct Opts {
     positional: Vec<String>,
     year: f64,
+    format: String,
 }
 
 fn parse_opts(args: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { positional: vec![], year: 2026.0 };
+    let mut o = Opts { positional: vec![], year: 2026.0, format: "text".to_string() };
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
@@ -34,6 +35,14 @@ fn parse_opts(args: &[String]) -> Result<Opts, String> {
                 i += 1;
                 let v = args.get(i).ok_or("--year needs a value")?;
                 o.year = v.parse().map_err(|_| format!("bad year '{}'", v))?;
+            }
+            "--format" => {
+                i += 1;
+                let v = args.get(i).ok_or("--format needs a value")?;
+                if !["text", "csv", "json"].contains(&v.as_str()) {
+                    return Err(format!("unknown format '{}' (text, csv, json)", v));
+                }
+                o.format = v.clone();
             }
             s if s.starts_with("--") => return Err(format!("unknown option {}", s)),
             _ => o.positional.push(a.clone()),
@@ -122,7 +131,11 @@ fn run(opts: &Opts) -> Result<i32, String> {
             }
         }
     }
-    print!("{}", report::text(&rows));
+    match opts.format.as_str() {
+        "csv" => print!("{}", report::csv(&rows)),
+        "json" => print!("{}", report::json(&rows)),
+        _ => print!("{}", report::text(&rows)),
+    }
     for (msg, ids) in &errors {
         let shown: Vec<&str> = ids.iter().take(5).map(|s| s.as_str()).collect();
         let more = if ids.len() > 5 { format!(" +{} more", ids.len() - 5) } else { String::new() };

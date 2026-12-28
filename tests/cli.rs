@@ -89,6 +89,24 @@ fn why_shows_trace() {
 }
 
 #[test]
+fn csv_and_json_output() {
+    let (out, _, code) = sickbay(&["run", "examples/rules.sb", "examples/returns.csv", "--format", "csv"]);
+    assert_eq!(code, 0);
+    assert!(out.starts_with("id,title,queue,priority,minutes,tags,notes\n"));
+    assert!(out.contains("\"Wild Swimming, Revised\",bench,35,30,"));
+    assert_eq!(out.lines().count(), 22);
+
+    let (out, _, _) = sickbay(&["run", "examples/rules.sb", "examples/returns.csv", "--format", "json"]);
+    assert!(out.starts_with("[\n"));
+    assert!(out.contains("\"id\": \"B0008\""));
+    assert!(out.contains("\"queue\": \"withdraw\""));
+
+    let (_, err, code) = sickbay(&["run", "examples/rules.sb", "examples/returns.csv", "--format", "xml"]);
+    assert_eq!(code, 2);
+    assert!(err.contains("unknown format"));
+}
+
+#[test]
 fn why_unknown_book() {
     let (_, err, code) = sickbay(&["why", "examples/rules.sb", "examples/returns.csv", "B9999"]);
     assert_eq!(code, 2);
