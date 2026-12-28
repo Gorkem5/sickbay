@@ -53,6 +53,8 @@ fn num(field: &str, what: &str, row: usize) -> Result<f64, String> {
 }
 
 pub fn parse_books(text: &str) -> Result<Vec<Book>, String> {
+    // Excel's "CSV UTF-8" puts a BOM at the start
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut lines = text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty());
     let (_, header) = lines.next().ok_or("books file is empty")?;
     let header = split_line(header)?;
@@ -127,6 +129,13 @@ mod tests {
         assert_eq!(b.len(), 21);
         assert_eq!(b[11].title, "Notes on Church Bells, Vol. 2");
         assert!(b[17].damage.is_empty());
+    }
+
+    #[test]
+    fn utf8_bom_is_ignored() {
+        let csv = "\u{feff}id,title,year,value,loans,severity\r\nB1,x,1900,1,1,1\r\n";
+        let b = parse_books(csv).unwrap();
+        assert_eq!(b[0].id, "B1");
     }
 
     #[test]
