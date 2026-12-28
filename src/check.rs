@@ -220,12 +220,12 @@ impl<'a> Checker<'a> {
         walk(e, &mut |x| match x {
             Expr::Var(name, line) => {
                 let known_let = if in_rule { all_lets.contains(name) } else { lets_seen.contains(name) };
+                let is_builtin = FIELDS.contains(&name.as_str()) || STATE_VARS.contains(&name.as_str());
                 if known_let {
                     used.push(name.clone());
-                } else if in_rule && (FIELDS.contains(&name.as_str()) || STATE_VARS.contains(&name.as_str())) {
-                } else if !in_rule && (FIELDS.contains(&name.as_str()) || STATE_VARS.contains(&name.as_str())) {
+                } else if is_builtin && !in_rule {
                     problems.push((*line, format!("'{}' depends on the book, can't use it in a let", name)));
-                } else {
+                } else if !is_builtin {
                     problems.push((*line, format!("unknown name '{}'", name)));
                 }
             }
