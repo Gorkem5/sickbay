@@ -26,7 +26,8 @@ sickbay why <rules.sb> <books.csv> <book id> [--year N]
 ```
 
 - `run` evaluates the rules for every book and prints a report grouped by
-  queue (alphabetical, the default `shelve` queue last), highest priority first.
+  queue, highest priority first within each queue. By default queues appear
+  alphabetically with `shelve` last.
   If a rule hits a runtime error the rest of the books are still reported and
   the exit code is 1.
 - `check` does static checks on a rules file without needing any books.
@@ -87,6 +88,17 @@ Every rule runs in file order for every book. A rule with a `when` only runs
 if the condition is true. Later rules see what earlier rules did, so you can
 write `when queue == "bench"`.
 
+You can put urgent queues first with a single declaration before any lets or rules.
+
+```
+queues "isolate", "rebind", "shelve"
+```
+
+Text, CSV and JSON follow that order, skipping empty queues. Other queues
+follow alphabetically, with `shelve` last unless you placed it explicitly.
+Queue names are case-sensitive and each can appear only once in the list.
+The declaration only affects the report. Rules still run in file order.
+
 Statements:
 
 | statement | meaning |
@@ -116,7 +128,6 @@ List lookups are case-insensitive.
 
 - `check` only type-checks literals, so `set queue = severity` passes `check`
   and fails at runtime.
-- Queues are listed alphabetically, there's no way to declare an order yet.
 - Quoted CSV fields can't contain newlines.
 - No `include`, so rule sets can't be shared between files.
 - Only the numbers `priority` and `minutes` and the queue can be set; there are

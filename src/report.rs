@@ -15,8 +15,8 @@ fn fmt_num(n: f64) -> String {
     }
 }
 
-// queue -> rows, rows sorted by priority desc then id
-fn group<'r, 'a>(rows: &'r [Row<'a>]) -> BTreeMap<&'r str, Vec<&'r Row<'a>>> {
+// All formats share queue order and sort each queue by priority desc then id.
+fn group<'r, 'a>(rows: &'r [Row<'a>], order: &[String]) -> Vec<(&'r str, Vec<&'r Row<'a>>)> {
     let mut groups: BTreeMap<&str, Vec<&Row>> = BTreeMap::new();
     for r in rows {
         groups
@@ -34,22 +34,21 @@ fn group<'r, 'a>(rows: &'r [Row<'a>]) -> BTreeMap<&'r str, Vec<&'r Row<'a>>> {
                 .then_with(|| a.book.id.cmp(&b.book.id))
         });
     }
-    groups
-}
-
-// same order as the text report: queues alphabetical, default queue last
-fn ordered<'r, 'a>(rows: &'r [Row<'a>]) -> Vec<&'r Row<'a>> {
-    let groups = group(rows);
-    let mut out = Vec::new();
-    for (q, items) in &groups {
-        if *q != DEFAULT_QUEUE {
-            out.extend(items.iter().copied());
+    let mut out = Vec::with_capacity(groups.len());
+    for name in order {
+        if let Some(group) = groups.remove_entry(name.as_str()) {
+            out.push(group);
         }
     }
-    if let Some(items) = groups.get(DEFAULT_QUEUE) {
-        out.extend(items.iter().copied());
-    }
+    // Unlisted queues keep their old order, including shelve last.
+    let default = groups.remove_entry(DEFAULT_QUEUE);
+    out.extend(groups);
+    out.extend(default);
     out
+}
+
+fn ordered<'r, 'a>(rows: &'r [Row<'a>], order: &[String]) -> impl Iterator<Item = &'r Row<'a>> {
+    group(rows, order).into_iter().flat_map(|(_, items)| items)
 }
 
 fn csv_field(s: &str) -> String {
@@ -68,9 +67,9 @@ fn csv_field(s: &str) -> String {
     }
 }
 
-pub fn csv(rows: &[Row]) -> String {
+pub fn csv(rows: &[Row], order: &[String]) -> String {
     let mut out = String::from("id,title,queue,priority,minutes,tags,notes\n");
-    for r in ordered(rows) {
+    for r in ordered(rows, order) {
         let st = &r.outcome.state;
         let cols = [
             csv_field(&r.book.id),
@@ -109,9 +108,9 @@ fn json_list(items: &[String]) -> String {
     format!("[{}]", parts.join(", "))
 }
 
-pub fn json(rows: &[Row]) -> String {
+pub fn json(rows: &[Row], order: &[String]) -> String {
     let mut items = Vec::new();
-    for r in ordered(rows) {
+    for r in ordered(rows, order) {
         let st = &r.outcome.state;
         items.push(format!(
             "  {{\"id\": {}, \"title\": {}, \"queue\": {}, \"priority\": {}, \"minutes\": {}, \"tags\": {}, \"notes\": {}}}",
@@ -168,22 +167,10 @@ pub fn why(book: &Book, outcome: &Outcome, year: f64) -> String {
     out
 }
 
-pub fn text(rows: &[Row]) -> String {
-    let groups = group(rows);
+pub fn text(rows: &[Row], order: &[String]) -> String {
     let mut out = String::new();
 
-    // default queue goes last, it's the boring one
-    let mut names: Vec<&str> = groups
-        .keys()
-        .copied()
-        .filter(|q| *q != DEFAULT_QUEUE)
-        .collect();
-    if groups.contains_key(DEFAULT_QUEUE) {
-        names.push(DEFAULT_QUEUE);
-    }
-
-    for q in names {
-        let items = &groups[q];
+    for (q, items) in group(rows, order) {
         out.push_str(&format!("== {} ({}) ==\n", q, items.len()));
         for r in items {
             let st = &r.outcome.state;
@@ -255,6 +242,6 @@ mod tests {
 
     #[test]
     fn empty_json() {
-        assert_eq!(json(&[]), "[]\n");
+        assert_eq!(json(&[], &[]), "[]\n");
     }
 }

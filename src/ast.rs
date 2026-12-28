@@ -1,5 +1,6 @@
 #[derive(Debug, Clone)]
 pub struct Program {
+    pub queue_order: Vec<String>,
     pub lets: Vec<Let>,
     pub rules: Vec<Rule>,
 }
