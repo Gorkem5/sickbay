@@ -32,7 +32,7 @@ struct Parser {
 }
 
 pub fn parse(src: &str) -> Result<Program, ParseError> {
-    let toks = lex(src)?;
+    let toks = lex(src.strip_prefix('\u{feff}').unwrap_or(src))?;
     let mut p = Parser { toks, pos: 0 };
     p.program()
 }
@@ -388,6 +388,11 @@ mod tests {
         assert_eq!(p.rules[0].body.len(), 4);
         assert!(p.rules[0].when.is_some());
         assert!(p.rules[1].when.is_none());
+    }
+
+    #[test]
+    fn bom_at_start_of_rules() {
+        assert!(parse("\u{feff}rule \"r\" { stop }").is_ok());
     }
 
     #[test]
