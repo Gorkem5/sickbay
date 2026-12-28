@@ -86,6 +86,24 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
                     col += 1;
                     break;
                 }
+                if chars[i] == '\\' {
+                    let esc = chars.get(i + 1).copied();
+                    match esc {
+                        Some('"') => s.push('"'),
+                        Some('\\') => s.push('\\'),
+                        Some('n') => s.push('\n'),
+                        other => {
+                            return Err(LexError {
+                                line,
+                                col,
+                                msg: format!("unknown escape '\\{}'", other.unwrap_or(' ')),
+                            })
+                        }
+                    }
+                    i += 2;
+                    col += 2;
+                    continue;
+                }
                 s.push(chars[i]);
                 i += 1;
                 col += 1;
@@ -196,6 +214,19 @@ mod tests {
         let e = lex("note \"oops").unwrap_err();
         assert_eq!(e.line, 1);
         assert_eq!(e.col, 6);
+    }
+
+    #[test]
+    fn string_escapes() {
+        let k = kinds(r#""say \"hi\" \\ ok""#);
+        assert_eq!(k[0], Tok::Str("say \"hi\" \\ ok".into()));
+        assert!(lex(r#""bad \q""#).is_err());
+    }
+
+    #[test]
+    fn bad_number() {
+        let e = lex("x = 1.2.3").unwrap_err();
+        assert!(e.msg.contains("bad number"));
     }
 
     #[test]
