@@ -87,7 +87,28 @@ impl Parser {
             Tok::Ident(s) => format!("'{}'", s),
             Tok::Str(s) => format!("string \"{}\"", s),
             Tok::Num(n) => format!("number {}", n),
-            other => format!("{:?}", other),
+            other => {
+                let sym = match other {
+                    Tok::LBrace => "{",
+                    Tok::RBrace => "}",
+                    Tok::LParen => "(",
+                    Tok::RParen => ")",
+                    Tok::Comma => ",",
+                    Tok::Assign => "=",
+                    Tok::Eq => "==",
+                    Tok::Ne => "!=",
+                    Tok::Lt => "<",
+                    Tok::Le => "<=",
+                    Tok::Gt => ">",
+                    Tok::Ge => ">=",
+                    Tok::Plus => "+",
+                    Tok::Minus => "-",
+                    Tok::Star => "*",
+                    Tok::Slash => "/",
+                    _ => "?",
+                };
+                format!("'{}'", sym)
+            }
         }
     }
 
@@ -243,6 +264,13 @@ impl Parser {
         let line = self.line();
         self.bump();
         let right = self.sum()?;
+        let chained = matches!(
+            self.peek(),
+            Tok::Eq | Tok::Ne | Tok::Lt | Tok::Le | Tok::Gt | Tok::Ge
+        );
+        if chained {
+            return self.err("comparisons can't be chained, use 'and'");
+        }
         Ok(Expr::Bin(op, Box::new(left), Box::new(right), line))
     }
 
@@ -379,6 +407,16 @@ mod tests {
             Stmt::If { els, .. } => assert!(matches!(els[0], Stmt::If { .. })),
             _ => panic!(),
         }
+    }
+
+    #[test]
+    fn chained_comparison_and_late_when() {
+        let e = parse("let x = 1 < 2 < 3").unwrap_err();
+        assert!(e.msg.contains("chained"));
+        let e = parse("rule \"r\" { stop when true }").unwrap_err();
+        assert!(e.msg.contains("'when' must come first"));
+        let e = parse("rule \"r\" { stop ) }").unwrap_err();
+        assert!(e.msg.contains("found ')'"));
     }
 
     #[test]
