@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 mod ast;
 mod book;
+mod check;
 mod interp;
 mod lexer;
 mod parser;
@@ -14,6 +15,7 @@ const USAGE: &str = "sickbay - repair triage rules for returned library books
 
 usage:
   sickbay run <rules.sb> <books.csv> [--year N]
+  sickbay check <rules.sb>
 ";
 
 struct Opts {
@@ -43,6 +45,38 @@ fn parse_opts(args: &[String]) -> Result<Opts, String> {
 fn load_program(path: &str) -> Result<ast::Program, String> {
     let src = fs::read_to_string(path).map_err(|e| format!("{}: {}", path, e))?;
     parser::parse(&src).map_err(|e| format!("{}:{}:{}: error: {}", path, e.line, e.col, e.msg))
+}
+
+fn check_cmd(opts: &Opts) -> Result<i32, String> {
+    if opts.positional.len() != 2 {
+        return Err("check needs <rules.sb>".into());
+    }
+    let path = &opts.positional[1];
+    let prog = load_program(path)?;
+    let diags = check::check(&prog);
+    let mut errors = 0;
+    let mut warnings = 0;
+    for d in &diags {
+        let kind = match d.sev {
+            check::Severity::Error => {
+                errors += 1;
+                "error"
+            }
+            check::Severity::Warning => {
+                warnings += 1;
+                "warning"
+            }
+        };
+        println!("{}:{}: {}: {}", path, d.line, kind, d.msg);
+    }
+    println!(
+        "{}: {} rules, {} errors, {} warnings",
+        path,
+        prog.rules.len(),
+        errors,
+        warnings
+    );
+    Ok(if errors > 0 { 1 } else { 0 })
 }
 
 fn run(opts: &Opts) -> Result<i32, String> {
@@ -90,6 +124,7 @@ fn main() {
     let cmd = opts.positional.first().map(|s| s.as_str()).unwrap_or("");
     let result = match cmd {
         "run" => run(&opts),
+        "check" => check_cmd(&opts),
         "" | "help" => {
             print!("{}", USAGE);
             Ok(0)
