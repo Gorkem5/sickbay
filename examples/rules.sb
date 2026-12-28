@@ -1,0 +1,71 @@
+# Repair desk rules, Hollin Cross branch library.
+# Rules run top to bottom for every returned book; later rules can look at
+# what earlier ones decided (queue, priority, minutes).
+
+let rare_value = 150      # replacement cost above this = special handling
+let workhorse = 100       # loans a year that make a title "popular"
+
+rule "wet or mouldy goes to isolation first" {
+  when any_of(damage, "water", "mould")
+  set queue = "isolate"
+  add priority 60
+  add minutes 30
+  tag "wet"
+  note "bag it, check for mould before it touches other stock"
+}
+
+rule "red rot leather" {
+  when has(damage, "red rot")
+  add priority 20
+  note "red rot: handle with gloves, consolidate before anything else"
+  tag "leather"
+}
+
+rule "valuable or old and badly hurt: conservator" {
+  when (value >= rare_value or age > 100) and severity >= 3
+  if queue != "isolate" {
+    set queue = "conservator"
+  }
+  add priority 40
+  tag "rare"
+  note "not for the in-house bench, replacement cost " + value
+}
+
+rule "bench repairs" {
+  when queue == "shelve" and any_of(damage, "loose pages", "torn page", "spine split", "loose hinge", "detached board", "missing page")
+  set queue = "bench"
+  add minutes 15 * severity
+  add priority severity * 5
+}
+
+rule "popular titles first" {
+  when queue == "bench" and loans >= workhorse
+  add priority 25
+  note "high demand: " + loans + " loans this year"
+}
+
+rule "board books and pop-ups" {
+  when binding == "board" and queue == "bench"
+  add minutes 20
+  note "pop-up mechanics, use the small tools"
+}
+
+rule "not worth fixing" {
+  when queue == "bench" and value < 15 and severity >= 4 and loans < 5
+  set queue = "withdraw"
+  set minutes = 0
+  note "cheaper to replace"
+  stop
+}
+
+rule "cosmetic only" {
+  when queue == "shelve" and any_of(damage, "pencil marks", "foxing")
+  tag "cosmetic"
+  note "back on the shelf, mention to the cataloguers"
+}
+
+rule "sticky residue" {
+  when has(damage, "sticky residue")
+  add minutes 10
+  note "residue: isopropanol wipe"
+}
