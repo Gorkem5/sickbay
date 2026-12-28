@@ -1,0 +1,21 @@
+id,title,year,value,loans,severity,damage,binding,pages
+B0001,"The Cottage Garden Year",1931,185,2,4,water;mould;cockled pages,cloth,240
+B0002,"Tide Tables and Harbour Lights",1998,22,64,2,loose pages;torn page,paperback,310
+B0003,"Mrs Beeton's Household Management",1888,420,1,3,detached board;spine split,leather,1112
+B0004,"Dinosaurs of the Deep",2015,14,212,3,spine split;sticky residue,paperback,48
+B0005,"Atlas of the Hebrides",1952,310,3,2,foxing;loose hinge,cloth,96
+B0006,"Learn Welsh in 30 Days",2009,11,88,1,pencil marks,paperback,220
+B0007,"A History of Bell-Ringing",1974,35,9,3,torn page;tape repair,cloth,402
+B0008,"Poems of Edward Thomas",1920,260,4,5,water;detached board;brittle paper,cloth,128
+B0009,"Wild Swimming, Revised",2012,16,150,2,loose pages,paperback,200
+B0010,"The Railway Children",1965,45,120,4,spine split;torn page;missing page,hardback,256
+B0011,"Fungi of Britain",1981,28,30,2,mould,hardback,380
+B0012,"Notes on Church Bells, Vol. 2",1899,150,0,3,detached board;red rot,leather,520
+B0013,"Gruffalo Pop-Up",2019,18,305,5,torn page;loose pages;missing page,board,12
+B0014,"Collected Ghost Stories",1950,95,12,1,foxing,cloth,610
+B0015,"Teach Yourself Chess",1988,9,41,2,spine split,paperback,180
+B0016,"Cookery for Beginners",2003,12,176,3,sticky residue;water,paperback,144
+B0017,"The Pilot's Handbook",1943,380,0,2,brittle paper;spine split,cloth,330
+B0018,"Seabird Colonies of Shetland",2001,40,18,0,,hardback,260
+B0019,"Garden Birds, A Field Guide",2018,15,97,1,pencil marks;loose hinge,paperback,128
+B0020,"Letters from the Front",1917,600,1,4,red rot;detached board;foxing,leather,298
