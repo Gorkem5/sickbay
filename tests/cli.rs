@@ -51,6 +51,32 @@ fn year_changes_age() {
 }
 
 #[test]
+fn check_reports_problems_with_exit_code() {
+    let (out, _, code) = sickbay(&["check", "examples/rules.sb"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("0 errors, 0 warnings"));
+
+    let dir = std::env::temp_dir().join("sickbay-test-check");
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("bad.sb");
+    std::fs::write(&f, "rule \"x\" {\n  when sevrity > 1\n  stop\n}\n").unwrap();
+    let (out, _, code) = sickbay(&["check", f.to_str().unwrap()]);
+    assert_eq!(code, 1);
+    assert!(out.contains("bad.sb:2: error: unknown name 'sevrity'"));
+}
+
+#[test]
+fn check_warnings_alone_exit_zero() {
+    let dir = std::env::temp_dir().join("sickbay-test-warn");
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("warn.sb");
+    std::fs::write(&f, "let spare = 1\nrule \"x\" { stop }\n").unwrap();
+    let (out, _, code) = sickbay(&["check", f.to_str().unwrap()]);
+    assert_eq!(code, 0);
+    assert!(out.contains("warn.sb:1: warning: let 'spare' is never used"));
+}
+
+#[test]
 fn missing_file_is_an_error() {
     let (_, err, code) = sickbay(&["run", "nope.sb", "examples/returns.csv"]);
     assert_eq!(code, 2);
