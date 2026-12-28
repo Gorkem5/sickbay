@@ -69,6 +69,12 @@ impl fmt::Display for RunError {
     }
 }
 
+// list items are lowercased by the loader, so compare lowercase
+fn list_has(list: &[String], needle: &str) -> bool {
+    let n = needle.to_lowercase();
+    list.iter().any(|x| *x == n)
+}
+
 fn rerr<T>(line: usize, msg: impl Into<String>) -> Result<T, RunError> {
     Err(RunError { line, msg: msg.into() })
 }
@@ -333,7 +339,7 @@ impl<'a> Interp<'a> {
                 }))
             }
             BinOp::In => match (&lv, &rv) {
-                (Value::Str(s), Value::List(items)) => Ok(Value::Bool(items.contains(s))),
+                (Value::Str(s), Value::List(items)) => Ok(Value::Bool(list_has(items, s))),
                 (Value::Str(s), Value::Str(hay)) => Ok(Value::Bool(hay.to_lowercase().contains(&s.to_lowercase()))),
                 _ => rerr(line, format!("can't use 'in' with {} and {}", lv.type_name(), rv.type_name())),
             },
@@ -376,7 +382,7 @@ impl<'a> Interp<'a> {
         }
 
         match (name, vals.as_slice()) {
-            ("has", [Value::List(l), Value::Str(s)]) => Ok(Value::Bool(l.contains(s))),
+            ("has", [Value::List(l), Value::Str(s)]) => Ok(Value::Bool(list_has(l, s))),
             ("any_of", [Value::List(l), rest @ ..]) | ("all_of", [Value::List(l), rest @ ..]) => {
                 let mut wanted = Vec::new();
                 for v in rest {
@@ -386,9 +392,9 @@ impl<'a> Interp<'a> {
                     }
                 }
                 if name == "any_of" {
-                    Ok(Value::Bool(wanted.iter().any(|w| l.contains(w))))
+                    Ok(Value::Bool(wanted.iter().any(|w| list_has(l, w))))
                 } else {
-                    Ok(Value::Bool(wanted.iter().all(|w| l.contains(w))))
+                    Ok(Value::Bool(wanted.iter().all(|w| list_has(l, w))))
                 }
             }
             ("len", [Value::List(l)]) => Ok(Value::Num(l.len() as f64)),
@@ -512,6 +518,18 @@ mod tests {
         assert!(e.msg.contains("can't take"));
         let e = run_err("rule \"r\" { when nope == 1 }");
         assert!(e.msg.contains("unknown name"));
+    }
+
+    #[test]
+    fn list_builtins_ignore_case() {
+        let o = run(r#"
+            rule "r" {
+              when any_of(damage, "Mould", "WATER") and not all_of(damage, "water", "mould")
+                   and has(damage, "Spine Split") and "Water" in damage
+              set minutes = max(min(len(damage), 5), 1) + len(title)
+            }
+        "#);
+        assert_eq!(o.state.minutes, 2.0 + 14.0);
     }
 
     #[test]
