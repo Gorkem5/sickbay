@@ -34,6 +34,39 @@ fn group<'r, 'a>(rows: &'r [Row<'a>]) -> BTreeMap<&'r str, Vec<&'r Row<'a>>> {
     groups
 }
 
+pub fn why(book: &Book, outcome: &Outcome, year: f64) -> String {
+    let mut out = String::new();
+    out.push_str(&format!("{}  {} ({})\n", book.id, book.title, fmt_num(book.year)));
+    out.push_str(&format!(
+        "value {}, loans {}, severity {}, age {}\n",
+        fmt_num(book.value),
+        fmt_num(book.loans),
+        fmt_num(book.severity),
+        fmt_num(year - book.year)
+    ));
+    if book.damage.is_empty() {
+        out.push_str("damage: none recorded\n");
+    } else {
+        out.push_str(&format!("damage: {}\n", book.damage.join(", ")));
+    }
+    out.push('\n');
+    for t in &outcome.trace {
+        out.push_str(t);
+        out.push('\n');
+    }
+    if let Some(r) = &outcome.stopped_by {
+        out.push_str(&format!("(stopped by rule \"{}\")\n", r));
+    }
+    let st = &outcome.state;
+    out.push_str(&format!(
+        "\n=> queue {}, priority {}, {} min\n",
+        st.queue,
+        fmt_num(st.priority),
+        fmt_num(st.minutes)
+    ));
+    out
+}
+
 pub fn text(rows: &[Row]) -> String {
     let groups = group(rows);
     let mut out = String::new();

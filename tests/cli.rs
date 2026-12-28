@@ -77,6 +77,25 @@ fn check_warnings_alone_exit_zero() {
 }
 
 #[test]
+fn why_shows_trace() {
+    let (out, _, code) = sickbay(&["why", "examples/rules.sb", "examples/returns.csv", "b0021"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("Word Processing Made Easy"));
+    assert!(out.contains("rule \"wet or mouldy goes to isolation first\": skipped"));
+    assert!(out.contains("  queue: shelve -> bench"));
+    assert!(out.contains("queue: bench -> withdraw"));
+    assert!(out.contains("(stopped by rule \"not worth fixing\")"));
+    assert!(out.contains("=> queue withdraw, priority 20, 0 min"));
+}
+
+#[test]
+fn why_unknown_book() {
+    let (_, err, code) = sickbay(&["why", "examples/rules.sb", "examples/returns.csv", "B9999"]);
+    assert_eq!(code, 2);
+    assert!(err.contains("no book with id 'B9999'"));
+}
+
+#[test]
 fn missing_file_is_an_error() {
     let (_, err, code) = sickbay(&["run", "nope.sb", "examples/returns.csv"]);
     assert_eq!(code, 2);
