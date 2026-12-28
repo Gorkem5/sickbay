@@ -55,14 +55,27 @@ fn run(opts: &Opts) -> Result<i32, String> {
 
     let it = interp::Interp::new(&prog, opts.year).map_err(|e| format!("{}: {}", opts.positional[1], e))?;
     let mut rows = Vec::new();
+    // error message -> ids of the books that hit it
+    let mut errors: Vec<(String, Vec<String>)> = Vec::new();
     for b in &books {
-        let outcome = it
-            .triage(b)
-            .map_err(|e| format!("{}: book {}: {}", opts.positional[1], b.id, e))?;
-        rows.push(report::Row { book: b, outcome });
+        match it.triage(b) {
+            Ok(outcome) => rows.push(report::Row { book: b, outcome }),
+            Err(e) => {
+                let msg = e.to_string();
+                match errors.iter_mut().find(|(m, _)| *m == msg) {
+                    Some((_, ids)) => ids.push(b.id.clone()),
+                    None => errors.push((msg, vec![b.id.clone()])),
+                }
+            }
+        }
     }
     print!("{}", report::text(&rows));
-    Ok(0)
+    for (msg, ids) in &errors {
+        let shown: Vec<&str> = ids.iter().take(5).map(|s| s.as_str()).collect();
+        let more = if ids.len() > 5 { format!(" +{} more", ids.len() - 5) } else { String::new() };
+        eprintln!("{}: {} (books: {}{})", opts.positional[1], msg, shown.join(", "), more);
+    }
+    Ok(if errors.is_empty() { 0 } else { 1 })
 }
 
 fn main() {

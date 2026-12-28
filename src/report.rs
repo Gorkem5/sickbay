@@ -55,7 +55,7 @@ pub fn text(rows: &[Row]) -> String {
                 r.book.title,
                 fmt_num(r.book.year)
             );
-            if st.priority != 0.0 || st.minutes != 0.0 {
+            if q != DEFAULT_QUEUE {
                 line.push_str(&format!("  pri {}", fmt_num(st.priority)));
             }
             if st.minutes != 0.0 {
