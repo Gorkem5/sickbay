@@ -19,14 +19,37 @@ pub struct Rule {
     pub line: usize,
 }
 
+// TODO: use the line on note/tag/stop for trace output, for now only set/add/if report it
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub enum Stmt {
-    Set { var: String, expr: Expr, line: usize },
-    Add { var: String, expr: Expr, line: usize },
-    Note { expr: Expr, line: usize },
-    Tag { expr: Expr, line: usize },
-    Stop { line: usize },
-    If { cond: Expr, then: Vec<Stmt>, els: Vec<Stmt>, line: usize },
+    Set {
+        var: String,
+        expr: Expr,
+        line: usize,
+    },
+    Add {
+        var: String,
+        expr: Expr,
+        line: usize,
+    },
+    Note {
+        expr: Expr,
+        line: usize,
+    },
+    Tag {
+        expr: Expr,
+        line: usize,
+    },
+    Stop {
+        line: usize,
+    },
+    If {
+        cond: Expr,
+        then: Vec<Stmt>,
+        els: Vec<Stmt>,
+        line: usize,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

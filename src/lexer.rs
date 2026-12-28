@@ -79,7 +79,11 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
             col += 1;
             loop {
                 if i >= chars.len() || chars[i] == '\n' {
-                    return Err(LexError { line: tl, col: tc, msg: "unterminated string".into() });
+                    return Err(LexError {
+                        line: tl,
+                        col: tc,
+                        msg: "unterminated string".into(),
+                    });
                 }
                 if chars[i] == '"' {
                     i += 1;
@@ -97,7 +101,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
                                 line,
                                 col,
                                 msg: format!("unknown escape '\\{}'", other.unwrap_or(' ')),
-                            })
+                            });
                         }
                     }
                     i += 2;
@@ -108,7 +112,11 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
                 i += 1;
                 col += 1;
             }
-            out.push(Token { tok: Tok::Str(s), line: tl, col: tc });
+            out.push(Token {
+                tok: Tok::Str(s),
+                line: tl,
+                col: tc,
+            });
             continue;
         }
 
@@ -120,9 +128,17 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
             let text: String = chars[start..i].iter().collect();
             col += i - start;
             match text.parse::<f64>() {
-                Ok(n) => out.push(Token { tok: Tok::Num(n), line: tl, col: tc }),
+                Ok(n) => out.push(Token {
+                    tok: Tok::Num(n),
+                    line: tl,
+                    col: tc,
+                }),
                 Err(_) => {
-                    return Err(LexError { line: tl, col: tc, msg: format!("bad number '{}'", text) })
+                    return Err(LexError {
+                        line: tl,
+                        col: tc,
+                        msg: format!("bad number '{}'", text),
+                    });
                 }
             }
             continue;
@@ -135,7 +151,11 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
             }
             let text: String = chars[start..i].iter().collect();
             col += i - start;
-            out.push(Token { tok: Tok::Ident(text), line: tl, col: tc });
+            out.push(Token {
+                tok: Tok::Ident(text),
+                line: tl,
+                col: tc,
+            });
             continue;
         }
 
@@ -159,15 +179,27 @@ pub fn lex(src: &str) -> Result<Vec<Token>, LexError> {
             ('*', _) => (Tok::Star, 1),
             ('/', _) => (Tok::Slash, 1),
             _ => {
-                return Err(LexError { line: tl, col: tc, msg: format!("unexpected character '{}'", c) })
+                return Err(LexError {
+                    line: tl,
+                    col: tc,
+                    msg: format!("unexpected character '{}'", c),
+                });
             }
         };
         i += len;
         col += len;
-        out.push(Token { tok, line: tl, col: tc });
+        out.push(Token {
+            tok,
+            line: tl,
+            col: tc,
+        });
     }
 
-    out.push(Token { tok: Tok::Eof, line, col });
+    out.push(Token {
+        tok: Tok::Eof,
+        line,
+        col,
+    });
     Ok(out)
 }
 

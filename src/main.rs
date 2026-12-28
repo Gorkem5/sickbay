@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 mod ast;
 mod book;
 mod check;
@@ -26,7 +25,11 @@ struct Opts {
 }
 
 fn parse_opts(args: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { positional: vec![], year: 2026.0, format: "text".to_string() };
+    let mut o = Opts {
+        positional: vec![],
+        year: 2026.0,
+        format: "text".to_string(),
+    };
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
@@ -94,15 +97,19 @@ fn why_cmd(opts: &Opts) -> Result<i32, String> {
         return Err("why needs <rules.sb> <books.csv> <book id>".into());
     }
     let prog = load_program(&opts.positional[1])?;
-    let csv = fs::read_to_string(&opts.positional[2]).map_err(|e| format!("{}: {}", opts.positional[2], e))?;
+    let csv = fs::read_to_string(&opts.positional[2])
+        .map_err(|e| format!("{}: {}", opts.positional[2], e))?;
     let books = book::parse_books(&csv).map_err(|e| format!("{}: {}", opts.positional[2], e))?;
     let id = &opts.positional[3];
     let b = books
         .iter()
         .find(|b| b.id.eq_ignore_ascii_case(id))
         .ok_or_else(|| format!("no book with id '{}' in {}", id, opts.positional[2]))?;
-    let it = interp::Interp::new(&prog, opts.year).map_err(|e| format!("{}: {}", opts.positional[1], e))?;
-    let outcome = it.triage(b).map_err(|e| format!("{}: {}", opts.positional[1], e))?;
+    let it = interp::Interp::new(&prog, opts.year)
+        .map_err(|e| format!("{}: {}", opts.positional[1], e))?;
+    let outcome = it
+        .triage(b)
+        .map_err(|e| format!("{}: {}", opts.positional[1], e))?;
     print!("{}", report::why(b, &outcome, opts.year));
     Ok(0)
 }
@@ -112,10 +119,12 @@ fn run(opts: &Opts) -> Result<i32, String> {
         return Err("run needs <rules.sb> <books.csv>".into());
     }
     let prog = load_program(&opts.positional[1])?;
-    let csv = fs::read_to_string(&opts.positional[2]).map_err(|e| format!("{}: {}", opts.positional[2], e))?;
+    let csv = fs::read_to_string(&opts.positional[2])
+        .map_err(|e| format!("{}: {}", opts.positional[2], e))?;
     let books = book::parse_books(&csv).map_err(|e| format!("{}: {}", opts.positional[2], e))?;
 
-    let it = interp::Interp::new(&prog, opts.year).map_err(|e| format!("{}: {}", opts.positional[1], e))?;
+    let it = interp::Interp::new(&prog, opts.year)
+        .map_err(|e| format!("{}: {}", opts.positional[1], e))?;
     let mut rows = Vec::new();
     // error message -> ids of the books that hit it
     let mut errors: Vec<(String, Vec<String>)> = Vec::new();
@@ -138,8 +147,18 @@ fn run(opts: &Opts) -> Result<i32, String> {
     }
     for (msg, ids) in &errors {
         let shown: Vec<&str> = ids.iter().take(5).map(|s| s.as_str()).collect();
-        let more = if ids.len() > 5 { format!(" +{} more", ids.len() - 5) } else { String::new() };
-        eprintln!("{}: {} (books: {}{})", opts.positional[1], msg, shown.join(", "), more);
+        let more = if ids.len() > 5 {
+            format!(" +{} more", ids.len() - 5)
+        } else {
+            String::new()
+        };
+        eprintln!(
+            "{}: {} (books: {}{})",
+            opts.positional[1],
+            msg,
+            shown.join(", "),
+            more
+        );
     }
     Ok(if errors.is_empty() { 0 } else { 1 })
 }

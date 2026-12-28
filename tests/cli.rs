@@ -30,7 +30,11 @@ fn runtime_errors_dont_hide_the_rest() {
     let dir = std::env::temp_dir().join("sickbay-test-runtime");
     std::fs::create_dir_all(&dir).unwrap();
     let f = dir.join("typo.sb");
-    std::fs::write(&f, "rule \"x\" { when sevrity > 1 stop }\nrule \"y\" { set queue = \"ok\" }\n").unwrap();
+    std::fs::write(
+        &f,
+        "rule \"x\" { when sevrity > 1 stop }\nrule \"y\" { set queue = \"ok\" }\n",
+    )
+    .unwrap();
     let (out, err, code) = sickbay(&["run", f.to_str().unwrap(), "examples/returns.csv"]);
     assert_eq!(code, 1);
     assert!(err.contains("unknown name 'sevrity'"));
@@ -46,7 +50,13 @@ fn year_changes_age() {
     std::fs::write(&f, "rule \"old\" { when age >= 100 set queue = \"old\" }\n").unwrap();
     let (out, _, _) = sickbay(&["run", f.to_str().unwrap(), "examples/returns.csv"]);
     assert!(out.contains("== old (4) =="));
-    let (out, _, _) = sickbay(&["run", f.to_str().unwrap(), "examples/returns.csv", "--year", "2040"]);
+    let (out, _, _) = sickbay(&[
+        "run",
+        f.to_str().unwrap(),
+        "examples/returns.csv",
+        "--year",
+        "2040",
+    ]);
     assert!(out.contains("== old (5) =="));
 }
 
@@ -90,18 +100,36 @@ fn why_shows_trace() {
 
 #[test]
 fn csv_and_json_output() {
-    let (out, _, code) = sickbay(&["run", "examples/rules.sb", "examples/returns.csv", "--format", "csv"]);
+    let (out, _, code) = sickbay(&[
+        "run",
+        "examples/rules.sb",
+        "examples/returns.csv",
+        "--format",
+        "csv",
+    ]);
     assert_eq!(code, 0);
     assert!(out.starts_with("id,title,queue,priority,minutes,tags,notes\n"));
     assert!(out.contains("\"Wild Swimming, Revised\",bench,35,30,"));
     assert_eq!(out.lines().count(), 22);
 
-    let (out, _, _) = sickbay(&["run", "examples/rules.sb", "examples/returns.csv", "--format", "json"]);
+    let (out, _, _) = sickbay(&[
+        "run",
+        "examples/rules.sb",
+        "examples/returns.csv",
+        "--format",
+        "json",
+    ]);
     assert!(out.starts_with("[\n"));
     assert!(out.contains("\"id\": \"B0008\""));
     assert!(out.contains("\"queue\": \"withdraw\""));
 
-    let (_, err, code) = sickbay(&["run", "examples/rules.sb", "examples/returns.csv", "--format", "xml"]);
+    let (_, err, code) = sickbay(&[
+        "run",
+        "examples/rules.sb",
+        "examples/returns.csv",
+        "--format",
+        "xml",
+    ]);
     assert_eq!(code, 2);
     assert!(err.contains("unknown format"));
 }

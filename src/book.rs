@@ -55,7 +55,10 @@ fn num(field: &str, what: &str, row: usize) -> Result<f64, String> {
 pub fn parse_books(text: &str) -> Result<Vec<Book>, String> {
     // Excel's "CSV UTF-8" puts a BOM at the start
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let mut lines = text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty());
+    let mut lines = text
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| !l.trim().is_empty());
     let (_, header) = lines.next().ok_or("books file is empty")?;
     let header = split_line(header)?;
     let cols: HashMap<String, usize> = header
@@ -74,7 +77,12 @@ pub fn parse_books(text: &str) -> Result<Vec<Book>, String> {
         let row = n + 1;
         let f = split_line(line).map_err(|e| format!("row {}: {}", row, e))?;
         if f.len() != header.len() {
-            return Err(format!("row {}: expected {} fields, got {}", row, header.len(), f.len()));
+            return Err(format!(
+                "row {}: expected {} fields, got {}",
+                row,
+                header.len(),
+                f.len()
+            ));
         }
         let get = |name: &str| cols.get(name).map(|&i| f[i].as_str());
         let damage = get("damage")

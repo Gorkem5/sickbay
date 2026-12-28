@@ -1,5 +1,5 @@
 use crate::book::Book;
-use crate::interp::{Outcome, DEFAULT_QUEUE};
+use crate::interp::{DEFAULT_QUEUE, Outcome};
 use std::collections::BTreeMap;
 
 pub struct Row<'a> {
@@ -19,7 +19,10 @@ fn fmt_num(n: f64) -> String {
 fn group<'r, 'a>(rows: &'r [Row<'a>]) -> BTreeMap<&'r str, Vec<&'r Row<'a>>> {
     let mut groups: BTreeMap<&str, Vec<&Row>> = BTreeMap::new();
     for r in rows {
-        groups.entry(r.outcome.state.queue.as_str()).or_default().push(r);
+        groups
+            .entry(r.outcome.state.queue.as_str())
+            .or_default()
+            .push(r);
     }
     for v in groups.values_mut() {
         v.sort_by(|a, b| {
@@ -129,7 +132,12 @@ pub fn json(rows: &[Row]) -> String {
 
 pub fn why(book: &Book, outcome: &Outcome, year: f64) -> String {
     let mut out = String::new();
-    out.push_str(&format!("{}  {} ({})\n", book.id, book.title, fmt_num(book.year)));
+    out.push_str(&format!(
+        "{}  {} ({})\n",
+        book.id,
+        book.title,
+        fmt_num(book.year)
+    ));
     out.push_str(&format!(
         "value {}, loans {}, severity {}, age {}\n",
         fmt_num(book.value),
@@ -165,7 +173,11 @@ pub fn text(rows: &[Row]) -> String {
     let mut out = String::new();
 
     // default queue goes last, it's the boring one
-    let mut names: Vec<&str> = groups.keys().copied().filter(|q| *q != DEFAULT_QUEUE).collect();
+    let mut names: Vec<&str> = groups
+        .keys()
+        .copied()
+        .filter(|q| *q != DEFAULT_QUEUE)
+        .collect();
     if groups.contains_key(DEFAULT_QUEUE) {
         names.push(DEFAULT_QUEUE);
     }
@@ -199,7 +211,10 @@ pub fn text(rows: &[Row]) -> String {
         out.push('\n');
     }
 
-    let repair = rows.iter().filter(|r| r.outcome.state.queue != DEFAULT_QUEUE).count();
+    let repair = rows
+        .iter()
+        .filter(|r| r.outcome.state.queue != DEFAULT_QUEUE)
+        .count();
     let minutes: f64 = rows.iter().map(|r| r.outcome.state.minutes).sum();
     out.push_str(&format!(
         "{} books, {} need attention, about {} minutes of bench time\n",
@@ -232,7 +247,10 @@ mod tests {
     fn json_escaping() {
         assert_eq!(json_str("a\"b\\c\nd"), "\"a\\\"b\\\\c\\nd\"");
         assert_eq!(json_str("\u{1}"), "\"\\u0001\"");
-        assert_eq!(json_list(&["x".to_string(), "y".to_string()]), "[\"x\", \"y\"]");
+        assert_eq!(
+            json_list(&["x".to_string(), "y".to_string()]),
+            "[\"x\", \"y\"]"
+        );
     }
 
     #[test]

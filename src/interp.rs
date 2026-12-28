@@ -72,11 +72,14 @@ impl fmt::Display for RunError {
 // list items are lowercased by the loader, so compare lowercase
 fn list_has(list: &[String], needle: &str) -> bool {
     let n = needle.to_lowercase();
-    list.iter().any(|x| *x == n)
+    list.contains(&n)
 }
 
 fn rerr<T>(line: usize, msg: impl Into<String>) -> Result<T, RunError> {
-    Err(RunError { line, msg: msg.into() })
+    Err(RunError {
+        line,
+        msg: msg.into(),
+    })
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -125,9 +128,19 @@ enum Flow {
 
 impl<'a> Interp<'a> {
     pub fn new(prog: &'a Program, year: f64) -> Result<Interp<'a>, RunError> {
-        let mut it = Interp { prog, consts: HashMap::new(), year };
+        let mut it = Interp {
+            prog,
+            consts: HashMap::new(),
+            year,
+        };
         for l in &prog.lets {
-            let v = it.eval(&l.expr, &Ctx { book: None, state: None })?;
+            let v = it.eval(
+                &l.expr,
+                &Ctx {
+                    book: None,
+                    state: None,
+                },
+            )?;
             it.consts.insert(l.name.clone(), v);
         }
         Ok(it)
@@ -141,7 +154,10 @@ impl<'a> Interp<'a> {
         for rule in &self.prog.rules {
             let fire = match &rule.when {
                 Some(w) => {
-                    let ctx = Ctx { book: Some(book), state: Some(&state) };
+                    let ctx = Ctx {
+                        book: Some(book),
+                        state: Some(&state),
+                    };
                     let v = self.eval(w, &ctx)?;
                     self.as_bool(v, rule.line, "'when'")?
                 }
@@ -157,7 +173,11 @@ impl<'a> Interp<'a> {
                 break;
             }
         }
-        Ok(Outcome { state, trace, stopped_by })
+        Ok(Outcome {
+            state,
+            trace,
+            stopped_by,
+        })
     }
 
     fn exec_block(
@@ -170,7 +190,13 @@ impl<'a> Interp<'a> {
         for s in stmts {
             match s {
                 Stmt::Set { var, expr, line } => {
-                    let v = self.eval(expr, &Ctx { book: Some(book), state: Some(state) })?;
+                    let v = self.eval(
+                        expr,
+                        &Ctx {
+                            book: Some(book),
+                            state: Some(state),
+                        },
+                    )?;
                     match var.as_str() {
                         "queue" => match v {
                             Value::Str(q) => {
@@ -178,20 +204,38 @@ impl<'a> Interp<'a> {
                                 state.queue = q;
                             }
                             other => {
-                                return rerr(*line, format!("queue must be text, got {}", other.type_name()))
+                                return rerr(
+                                    *line,
+                                    format!("queue must be text, got {}", other.type_name()),
+                                );
                             }
                         },
                         "priority" | "minutes" => {
                             let n = self.as_num(v, *line, var)?;
-                            let slot = if var == "priority" { &mut state.priority } else { &mut state.minutes };
-                            trace.push(format!("  {}: {} -> {}", var, Value::Num(*slot), Value::Num(n)));
+                            let slot = if var == "priority" {
+                                &mut state.priority
+                            } else {
+                                &mut state.minutes
+                            };
+                            trace.push(format!(
+                                "  {}: {} -> {}",
+                                var,
+                                Value::Num(*slot),
+                                Value::Num(n)
+                            ));
                             *slot = n;
                         }
                         _ => return rerr(*line, format!("can't set '{}'", var)),
                     }
                 }
                 Stmt::Add { var, expr, line } => {
-                    let v = self.eval(expr, &Ctx { book: Some(book), state: Some(state) })?;
+                    let v = self.eval(
+                        expr,
+                        &Ctx {
+                            book: Some(book),
+                            state: Some(state),
+                        },
+                    )?;
                     let n = self.as_num(v, *line, var)?;
                     let slot = match var.as_str() {
                         "priority" => &mut state.priority,
@@ -200,15 +244,32 @@ impl<'a> Interp<'a> {
                     };
                     let old = *slot;
                     *slot += n;
-                    trace.push(format!("  {}: {} -> {}", var, Value::Num(old), Value::Num(*slot)));
+                    trace.push(format!(
+                        "  {}: {} -> {}",
+                        var,
+                        Value::Num(old),
+                        Value::Num(*slot)
+                    ));
                 }
                 Stmt::Note { expr, line: _ } => {
-                    let v = self.eval(expr, &Ctx { book: Some(book), state: Some(state) })?;
+                    let v = self.eval(
+                        expr,
+                        &Ctx {
+                            book: Some(book),
+                            state: Some(state),
+                        },
+                    )?;
                     trace.push(format!("  note: {}", v));
                     state.notes.push(v.to_string());
                 }
                 Stmt::Tag { expr, line: _ } => {
-                    let v = self.eval(expr, &Ctx { book: Some(book), state: Some(state) })?;
+                    let v = self.eval(
+                        expr,
+                        &Ctx {
+                            book: Some(book),
+                            state: Some(state),
+                        },
+                    )?;
                     let t = v.to_string();
                     if !state.tags.contains(&t) {
                         trace.push(format!("  tag: {}", t));
@@ -219,8 +280,19 @@ impl<'a> Interp<'a> {
                     trace.push("  stop".to_string());
                     return Ok(Flow::Stop);
                 }
-                Stmt::If { cond, then, els, line } => {
-                    let v = self.eval(cond, &Ctx { book: Some(book), state: Some(state) })?;
+                Stmt::If {
+                    cond,
+                    then,
+                    els,
+                    line,
+                } => {
+                    let v = self.eval(
+                        cond,
+                        &Ctx {
+                            book: Some(book),
+                            state: Some(state),
+                        },
+                    )?;
                     let b = self.as_bool(v, *line, "'if'")?;
                     trace.push(format!("  if (line {}): {}", line, b));
                     let branch = if b { then } else { els };
@@ -236,14 +308,20 @@ impl<'a> Interp<'a> {
     fn as_bool(&self, v: Value, line: usize, what: &str) -> Result<bool, RunError> {
         match v {
             Value::Bool(b) => Ok(b),
-            other => rerr(line, format!("{} needs true/false, got {}", what, other.type_name())),
+            other => rerr(
+                line,
+                format!("{} needs true/false, got {}", what, other.type_name()),
+            ),
         }
     }
 
     fn as_num(&self, v: Value, line: usize, what: &str) -> Result<f64, RunError> {
         match v {
             Value::Num(n) => Ok(n),
-            other => rerr(line, format!("{} needs a number, got {}", what, other.type_name())),
+            other => rerr(
+                line,
+                format!("{} needs a number, got {}", what, other.type_name()),
+            ),
         }
     }
 
@@ -259,7 +337,12 @@ impl<'a> Interp<'a> {
         if FIELDS.contains(&name) {
             let b = match ctx.book {
                 Some(b) => b,
-                None => return rerr(line, format!("'{}' depends on the book, can't use it in a let", name)),
+                None => {
+                    return rerr(
+                        line,
+                        format!("'{}' depends on the book, can't use it in a let", name),
+                    );
+                }
             };
             return Ok(match name {
                 "id" => Value::Str(b.id.clone()),
@@ -300,7 +383,14 @@ impl<'a> Interp<'a> {
         }
     }
 
-    fn eval_bin(&self, op: BinOp, l: &Expr, r: &Expr, line: usize, ctx: &Ctx) -> Result<Value, RunError> {
+    fn eval_bin(
+        &self,
+        op: BinOp,
+        l: &Expr,
+        r: &Expr,
+        line: usize,
+        ctx: &Ctx,
+    ) -> Result<Value, RunError> {
         if op == BinOp::And || op == BinOp::Or {
             let lv = self.eval(l, ctx)?;
             let lb = self.as_bool(lv, line, "'and'/'or'")?;
@@ -324,7 +414,7 @@ impl<'a> Interp<'a> {
                         return rerr(
                             line,
                             format!("can't compare {} with {}", lv.type_name(), rv.type_name()),
-                        )
+                        );
                     }
                 };
                 let ord = match ord {
@@ -340,13 +430,25 @@ impl<'a> Interp<'a> {
             }
             BinOp::In => match (&lv, &rv) {
                 (Value::Str(s), Value::List(items)) => Ok(Value::Bool(list_has(items, s))),
-                (Value::Str(s), Value::Str(hay)) => Ok(Value::Bool(hay.to_lowercase().contains(&s.to_lowercase()))),
-                _ => rerr(line, format!("can't use 'in' with {} and {}", lv.type_name(), rv.type_name())),
+                (Value::Str(s), Value::Str(hay)) => {
+                    Ok(Value::Bool(hay.to_lowercase().contains(&s.to_lowercase())))
+                }
+                _ => rerr(
+                    line,
+                    format!(
+                        "can't use 'in' with {} and {}",
+                        lv.type_name(),
+                        rv.type_name()
+                    ),
+                ),
             },
             BinOp::Add => match (&lv, &rv) {
                 (Value::Num(a), Value::Num(b)) => Ok(Value::Num(a + b)),
                 (Value::Str(_), _) | (_, Value::Str(_)) => Ok(Value::Str(format!("{}{}", lv, rv))),
-                _ => rerr(line, format!("can't add {} and {}", lv.type_name(), rv.type_name())),
+                _ => rerr(
+                    line,
+                    format!("can't add {} and {}", lv.type_name(), rv.type_name()),
+                ),
             },
             BinOp::Sub | BinOp::Mul | BinOp::Div => {
                 let a = self.as_num(lv, line, "arithmetic")?;
@@ -367,14 +469,23 @@ impl<'a> Interp<'a> {
         }
     }
 
-    fn eval_call(&self, name: &str, args: &[Expr], line: usize, ctx: &Ctx) -> Result<Value, RunError> {
+    fn eval_call(
+        &self,
+        name: &str,
+        args: &[Expr],
+        line: usize,
+        ctx: &Ctx,
+    ) -> Result<Value, RunError> {
         let spec = BUILTINS.iter().find(|(n, _, _)| *n == name);
         let (min, max) = match spec {
             Some((_, a, b)) => (*a, *b),
             None => return rerr(line, format!("unknown function '{}'", name)),
         };
         if args.len() < min || args.len() > max {
-            return rerr(line, format!("{}() takes {} argument(s), got {}", name, min, args.len()));
+            return rerr(
+                line,
+                format!("{}() takes {} argument(s), got {}", name, min, args.len()),
+            );
         }
         let mut vals = Vec::new();
         for a in args {
@@ -388,7 +499,16 @@ impl<'a> Interp<'a> {
                 for v in rest {
                     match v {
                         Value::Str(s) => wanted.push(s),
-                        other => return rerr(line, format!("{}() wants text after the list, got {}", name, other.type_name())),
+                        other => {
+                            return rerr(
+                                line,
+                                format!(
+                                    "{}() wants text after the list, got {}",
+                                    name,
+                                    other.type_name()
+                                ),
+                            );
+                        }
                     }
                 }
                 if name == "any_of" {
@@ -407,7 +527,10 @@ impl<'a> Interp<'a> {
             }
             _ => {
                 let kinds: Vec<&str> = vals.iter().map(|v| v.type_name()).collect();
-                rerr(line, format!("{}() can't take ({})", name, kinds.join(", ")))
+                rerr(
+                    line,
+                    format!("{}() can't take ({})", name, kinds.join(", ")),
+                )
             }
         }
     }
@@ -540,10 +663,16 @@ mod tests {
 
     #[test]
     fn trace_records_changes() {
-        let o = run("rule \"r\" { when severity > 1 add priority 5 }\nrule \"q\" { when severity > 9 stop }");
+        let o = run(
+            "rule \"r\" { when severity > 1 add priority 5 }\nrule \"q\" { when severity > 9 stop }",
+        );
         assert_eq!(
             o.trace,
-            vec!["rule \"r\": fired", "  priority: 0 -> 5", "rule \"q\": skipped"]
+            vec![
+                "rule \"r\": fired",
+                "  priority: 0 -> 5",
+                "rule \"q\": skipped"
+            ]
         );
     }
 }

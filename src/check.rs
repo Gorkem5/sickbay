@@ -67,11 +67,19 @@ fn literal_kind(e: &Expr) -> Option<&'static str> {
 
 impl<'a> Checker<'a> {
     fn err(&mut self, line: usize, msg: impl Into<String>) {
-        self.diags.push(Diag { line, sev: Severity::Error, msg: msg.into() });
+        self.diags.push(Diag {
+            line,
+            sev: Severity::Error,
+            msg: msg.into(),
+        });
     }
 
     fn warn(&mut self, line: usize, msg: impl Into<String>) {
-        self.diags.push(Diag { line, sev: Severity::Warning, msg: msg.into() });
+        self.diags.push(Diag {
+            line,
+            sev: Severity::Warning,
+            msg: msg.into(),
+        });
     }
 
     fn run(&mut self) {
@@ -92,7 +100,10 @@ impl<'a> Checker<'a> {
         let mut names: HashMap<&str, usize> = HashMap::new();
         for r in &prog.rules {
             if let Some(first) = names.get(r.name.as_str()) {
-                self.err(r.line, format!("rule \"{}\" already defined on line {}", r.name, first));
+                self.err(
+                    r.line,
+                    format!("rule \"{}\" already defined on line {}", r.name, first),
+                );
             } else {
                 names.insert(&r.name, r.line);
             }
@@ -108,7 +119,10 @@ impl<'a> Checker<'a> {
             if let Some(s) = stopper {
                 self.warn(
                     r.line,
-                    format!("rule \"{}\" can never run, rule \"{}\" always stops first", r.name, s.name),
+                    format!(
+                        "rule \"{}\" can never run, rule \"{}\" always stops first",
+                        r.name, s.name
+                    ),
                 );
                 continue;
             }
@@ -136,7 +150,11 @@ impl<'a> Checker<'a> {
         let mut visit = |e: &Expr| {
             if let Expr::Bin(BinOp::Eq | BinOp::Ne, l, r, line) = e {
                 let pair = match (&**l, &**r) {
-                    (Expr::Var(v, _), Expr::Str(s)) | (Expr::Str(s), Expr::Var(v, _)) if v == "queue" => Some(s),
+                    (Expr::Var(v, _), Expr::Str(s)) | (Expr::Str(s), Expr::Var(v, _))
+                        if v == "queue" =>
+                    {
+                        Some(s)
+                    }
                     _ => None,
                 };
                 if let Some(s) = pair {
@@ -153,7 +171,13 @@ impl<'a> Checker<'a> {
             visit_block_exprs(&r.body, &mut visit);
         }
         for (line, s) in found {
-            self.warn(line, format!("no rule ever sets queue to \"{}\", this test is always false", s));
+            self.warn(
+                line,
+                format!(
+                    "no rule ever sets queue to \"{}\", this test is always false",
+                    s
+                ),
+            );
         }
     }
 
@@ -164,7 +188,11 @@ impl<'a> Checker<'a> {
                     if !STATE_VARS.contains(&var.as_str()) {
                         self.err(
                             *line,
-                            format!("can't set '{}' (you can set: {})", var, STATE_VARS.join(", ")),
+                            format!(
+                                "can't set '{}' (you can set: {})",
+                                var,
+                                STATE_VARS.join(", ")
+                            ),
                         );
                     }
                     if var == "queue" {
@@ -192,7 +220,10 @@ impl<'a> Checker<'a> {
                 }
                 Stmt::Add { var, expr, line } => {
                     if var != "priority" && var != "minutes" {
-                        self.err(*line, format!("can't add to '{}' (only priority and minutes)", var));
+                        self.err(
+                            *line,
+                            format!("can't add to '{}' (only priority and minutes)", var),
+                        );
                     }
                     if let Some(k) = literal_kind(expr) {
                         if k != "number" {
@@ -203,7 +234,9 @@ impl<'a> Checker<'a> {
                 }
                 Stmt::Note { expr, .. } | Stmt::Tag { expr, .. } => self.check_expr(expr, true),
                 Stmt::Stop { .. } => {}
-                Stmt::If { cond, then, els, .. } => {
+                Stmt::If {
+                    cond, then, els, ..
+                } => {
                     self.check_expr(cond, true);
                     self.check_block(then);
                     self.check_block(els);
@@ -219,12 +252,20 @@ impl<'a> Checker<'a> {
         let all_lets = &self.all_lets;
         walk(e, &mut |x| match x {
             Expr::Var(name, line) => {
-                let known_let = if in_rule { all_lets.contains(name) } else { lets_seen.contains(name) };
-                let is_builtin = FIELDS.contains(&name.as_str()) || STATE_VARS.contains(&name.as_str());
+                let known_let = if in_rule {
+                    all_lets.contains(name)
+                } else {
+                    lets_seen.contains(name)
+                };
+                let is_builtin =
+                    FIELDS.contains(&name.as_str()) || STATE_VARS.contains(&name.as_str());
                 if known_let {
                     used.push(name.clone());
                 } else if is_builtin && !in_rule {
-                    problems.push((*line, format!("'{}' depends on the book, can't use it in a let", name)));
+                    problems.push((
+                        *line,
+                        format!("'{}' depends on the book, can't use it in a let", name),
+                    ));
                 } else if !is_builtin {
                     problems.push((*line, format!("unknown name '{}'", name)));
                 }
@@ -233,7 +274,10 @@ impl<'a> Checker<'a> {
                 None => problems.push((*line, format!("unknown function '{}'", name))),
                 Some((_, min, max)) => {
                     if args.len() < *min || args.len() > *max {
-                        problems.push((*line, format!("{}() takes {} argument(s), got {}", name, min, args.len())));
+                        problems.push((
+                            *line,
+                            format!("{}() takes {} argument(s), got {}", name, min, args.len()),
+                        ));
                     }
                 }
             },
@@ -249,11 +293,14 @@ impl<'a> Checker<'a> {
 fn visit_block_exprs(stmts: &[Stmt], f: &mut dyn FnMut(&Expr)) {
     for s in stmts {
         match s {
-            Stmt::Set { expr, .. } | Stmt::Add { expr, .. } | Stmt::Note { expr, .. } | Stmt::Tag { expr, .. } => {
-                walk(expr, f)
-            }
+            Stmt::Set { expr, .. }
+            | Stmt::Add { expr, .. }
+            | Stmt::Note { expr, .. }
+            | Stmt::Tag { expr, .. } => walk(expr, f),
             Stmt::Stop { .. } => {}
-            Stmt::If { cond, then, els, .. } => {
+            Stmt::If {
+                cond, then, els, ..
+            } => {
                 walk(cond, f);
                 visit_block_exprs(then, f);
                 visit_block_exprs(els, f);
@@ -277,7 +324,9 @@ mod tests {
 
     #[test]
     fn clean_file() {
-        let d = diags("let x = 5\nrule \"a\" { when severity > x set queue = \"bench\" }\nrule \"b\" { when queue == \"bench\" add priority 1 }");
+        let d = diags(
+            "let x = 5\nrule \"a\" { when severity > x set queue = \"bench\" }\nrule \"b\" { when queue == \"bench\" add priority 1 }",
+        );
         assert!(d.is_empty(), "{:?}", d);
     }
 
@@ -305,7 +354,10 @@ mod tests {
     #[test]
     fn unreachable_after_stop() {
         let d = diags("rule \"a\" { set queue = \"x\" stop }\nrule \"b\" { add priority 1 }");
-        assert!(d.iter().any(|d| d.sev == Severity::Warning && d.msg.contains("can never run")));
+        assert!(
+            d.iter()
+                .any(|d| d.sev == Severity::Warning && d.msg.contains("can never run"))
+        );
     }
 
     #[test]
@@ -323,7 +375,9 @@ mod tests {
 
     #[test]
     fn queue_typo_warning() {
-        let m = msgs("rule \"a\" { set queue = \"bench\" }\nrule \"b\" { when queue == \"bnch\" add priority 1 }");
+        let m = msgs(
+            "rule \"a\" { set queue = \"bench\" }\nrule \"b\" { when queue == \"bnch\" add priority 1 }",
+        );
         assert_eq!(m.len(), 1);
         assert!(m[0].contains("\"bnch\""));
     }

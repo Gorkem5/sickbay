@@ -1,5 +1,5 @@
 use crate::ast::*;
-use crate::lexer::{lex, LexError, Tok, Token};
+use crate::lexer::{LexError, Tok, Token, lex};
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,13 +17,17 @@ impl fmt::Display for ParseError {
 
 impl From<LexError> for ParseError {
     fn from(e: LexError) -> Self {
-        ParseError { line: e.line, col: e.col, msg: e.msg }
+        ParseError {
+            line: e.line,
+            col: e.col,
+            msg: e.msg,
+        }
     }
 }
 
 const KEYWORDS: &[&str] = &[
-    "let", "rule", "when", "set", "add", "note", "tag", "stop", "if", "else", "and", "or", "not", "in",
-    "true", "false",
+    "let", "rule", "when", "set", "add", "note", "tag", "stop", "if", "else", "and", "or", "not",
+    "in", "true", "false",
 ];
 
 struct Parser {
@@ -48,7 +52,11 @@ impl Parser {
 
     fn err<T>(&self, msg: impl Into<String>) -> Result<T, ParseError> {
         let t = &self.toks[self.pos];
-        Err(ParseError { line: t.line, col: t.col, msg: msg.into() })
+        Err(ParseError {
+            line: t.line,
+            col: t.col,
+            msg: msg.into(),
+        })
     }
 
     fn bump(&mut self) -> Token {
@@ -123,7 +131,10 @@ impl Parser {
     }
 
     fn program(&mut self) -> Result<Program, ParseError> {
-        let mut prog = Program { lets: vec![], rules: vec![] };
+        let mut prog = Program {
+            lets: vec![],
+            rules: vec![],
+        };
         while *self.peek() != Tok::Eof {
             let line = self.line();
             if self.eat_kw("let") {
@@ -134,7 +145,10 @@ impl Parser {
             } else if self.eat_kw("rule") {
                 prog.rules.push(self.rule(line)?);
             } else {
-                return self.err(format!("expected 'let' or 'rule', found {}", self.describe()));
+                return self.err(format!(
+                    "expected 'let' or 'rule', found {}",
+                    self.describe()
+                ));
             }
         }
         Ok(prog)
@@ -149,9 +163,18 @@ impl Parser {
             _ => return self.err("expected rule name in quotes"),
         };
         self.expect(Tok::LBrace, "'{'")?;
-        let when = if self.eat_kw("when") { Some(self.expr()?) } else { None };
+        let when = if self.eat_kw("when") {
+            Some(self.expr()?)
+        } else {
+            None
+        };
         let body = self.block_body()?;
-        Ok(Rule { name, when, body, line })
+        Ok(Rule {
+            name,
+            when,
+            body,
+            line,
+        })
     }
 
     // statements up to and including the closing brace
@@ -181,9 +204,15 @@ impl Parser {
             let expr = self.expr()?;
             Ok(Stmt::Add { var, expr, line })
         } else if self.eat_kw("note") {
-            Ok(Stmt::Note { expr: self.expr()?, line })
+            Ok(Stmt::Note {
+                expr: self.expr()?,
+                line,
+            })
         } else if self.eat_kw("tag") {
-            Ok(Stmt::Tag { expr: self.expr()?, line })
+            Ok(Stmt::Tag {
+                expr: self.expr()?,
+                line,
+            })
         } else if self.eat_kw("stop") {
             Ok(Stmt::Stop { line })
         } else if self.eat_kw("if") {
@@ -210,7 +239,12 @@ impl Parser {
                 els = self.block_body()?;
             }
         }
-        Ok(Stmt::If { cond, then, els, line })
+        Ok(Stmt::If {
+            cond,
+            then,
+            els,
+            line,
+        })
     }
 
     fn expr(&mut self) -> Result<Expr, ParseError> {
