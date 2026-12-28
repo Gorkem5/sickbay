@@ -132,9 +132,31 @@ impl Parser {
 
     fn program(&mut self) -> Result<Program, ParseError> {
         let mut prog = Program {
+            queue_order: vec![],
             lets: vec![],
             rules: vec![],
         };
+        // Only recognize this at the top level. Existing lets can still
+        // use "queues" as a name.
+        if self.eat_kw("queues") {
+            loop {
+                let Tok::Str(name) = self.peek() else {
+                    return self.err("expected queue name in quotes");
+                };
+                if prog.queue_order.contains(name) {
+                    return self.err(format!("duplicate queue \"{}\"", name));
+                }
+                prog.queue_order.push(name.clone());
+                self.bump();
+                if matches!(self.peek(), Tok::Str(_)) {
+                    return self.err("expected ',' between queue names");
+                }
+                if *self.peek() != Tok::Comma {
+                    break;
+                }
+                self.bump();
+            }
+        }
         while *self.peek() != Tok::Eof {
             let line = self.line();
             if self.eat_kw("let") {
@@ -144,6 +166,8 @@ impl Parser {
                 prog.lets.push(Let { name, expr, line });
             } else if self.eat_kw("rule") {
                 prog.rules.push(self.rule(line)?);
+            } else if self.is_kw("queues") {
+                return self.err("'queues' can only appear once, at the start of the file");
             } else {
                 return self.err(format!(
                     "expected 'let' or 'rule', found {}",
@@ -427,6 +451,33 @@ mod tests {
     #[test]
     fn bom_at_start_of_rules() {
         assert!(parse("\u{feff}rule \"r\" { stop }").is_ok());
+    }
+
+    #[test]
+    fn queue_order_is_optional_and_does_not_reserve_a_let_name() {
+        let p = parse("let queues = 2\nlet total = queues + 1").unwrap();
+        assert!(p.queue_order.is_empty());
+        let p = parse("# desk\nqueues \"urgent, wet\",\n \"rebind\"\nlet limit = 2").unwrap();
+        assert_eq!(p.queue_order, ["urgent, wet", "rebind"]);
+    }
+
+    #[test]
+    fn malformed_queue_order() {
+        assert!(
+            parse("queues \"a\" \"b\"")
+                .unwrap_err()
+                .msg
+                .contains("expected ','")
+        );
+        for src in ["queues", "queues bench", "queues \"a\","] {
+            assert!(parse(src).unwrap_err().msg.contains("queue name in quotes"));
+        }
+        let e = parse("queues \"a\",\n  \"a\"").unwrap_err();
+        assert_eq!((e.line, e.col), (2, 3));
+        assert!(e.msg.contains("duplicate queue"));
+        for src in ["queues \"a\"\nqueues \"b\"", "rule \"r\" {}\nqueues \"a\""] {
+            assert!(parse(src).unwrap_err().msg.contains("at the start"));
+        }
     }
 
     #[test]

@@ -21,8 +21,43 @@ fn run_example_groups_by_queue() {
     assert!(out.contains("== conservator (3) =="));
     assert!(out.contains("== withdraw (1) =="));
     assert!(out.contains("21 books"));
-    // isolate comes before shelve
-    assert!(out.find("== isolate").unwrap() < out.find("== shelve").unwrap());
+    // Without a declaration the queues stay alphabetical, with shelve last.
+    let names = ["bench", "conservator", "isolate", "withdraw", "shelve"];
+    assert!(
+        names
+            .map(|q| out.find(&format!("== {q} ")).unwrap())
+            .is_sorted()
+    );
+}
+
+#[test]
+fn queue_order_applies_to_all_reports() {
+    let dir = std::env::temp_dir().join(format!("sickbay-queues-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let rules = dir.join("ordered.sb");
+    let example = std::fs::read_to_string("examples/rules.sb").unwrap();
+    std::fs::write(
+        &rules,
+        format!("queues \"withdraw\", \"unused\", \"shelve\", \"isolate\"\n{example}"),
+    )
+    .unwrap();
+    let rules = rules.to_str().unwrap();
+    let (_, err, code) = sickbay(&["check", rules]);
+    assert_eq!(code, 0, "{err}");
+    for format in ["text", "csv", "json"] {
+        let (out, err, code) = sickbay(&["run", rules, "examples/returns.csv", "--format", format]);
+        assert_eq!(code, 0, "{err}");
+        assert!(!out.contains("unused"));
+        // Declared queues first, then bench and conservator. Within a
+        // queue priority still wins, with ties broken by book ID.
+        let ids = [
+            "B0021", "B0006", "B0001", "B0008", "B0011", "B0013", "B0012",
+        ];
+        let positions = ids.map(|id| out.find(id).unwrap());
+        assert!(positions.is_sorted(), "{format}: {out}");
+    }
+    std::fs::remove_file(rules).unwrap();
+    std::fs::remove_dir(dir).unwrap();
 }
 
 #[test]

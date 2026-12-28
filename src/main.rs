@@ -141,9 +141,9 @@ fn run(opts: &Opts) -> Result<i32, String> {
         }
     }
     match opts.format.as_str() {
-        "csv" => print!("{}", report::csv(&rows)),
-        "json" => print!("{}", report::json(&rows)),
-        _ => print!("{}", report::text(&rows)),
+        "csv" => print!("{}", report::csv(&rows, &prog.queue_order)),
+        "json" => print!("{}", report::json(&rows, &prog.queue_order)),
+        _ => print!("{}", report::text(&rows, &prog.queue_order)),
     }
     for (msg, ids) in &errors {
         let shown: Vec<&str> = ids.iter().take(5).map(|s| s.as_str()).collect();
