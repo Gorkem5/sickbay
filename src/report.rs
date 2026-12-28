@@ -50,6 +50,14 @@ fn ordered<'r, 'a>(rows: &'r [Row<'a>]) -> Vec<&'r Row<'a>> {
 }
 
 fn csv_field(s: &str) -> String {
+    // spreadsheets treat these as formulas
+    let guarded;
+    let s = if s.starts_with(['=', '+', '-', '@']) {
+        guarded = format!("'{}", s);
+        guarded.as_str()
+    } else {
+        s
+    };
     if s.contains(',') || s.contains('"') || s.contains('\n') {
         format!("\"{}\"", s.replace('"', "\"\""))
     } else {
@@ -211,6 +219,13 @@ mod tests {
         assert_eq!(csv_field("plain"), "plain");
         assert_eq!(csv_field("a,b"), "\"a,b\"");
         assert_eq!(csv_field("say \"hi\""), "\"say \"\"hi\"\"\"");
+    }
+
+    #[test]
+    fn csv_formula_guard() {
+        assert_eq!(csv_field("=SUM(A1)"), "'=SUM(A1)");
+        assert_eq!(csv_field("-1 day, 2"), "\"'-1 day, 2\"");
+        assert_eq!(csv_field("a=b"), "a=b");
     }
 
     #[test]
