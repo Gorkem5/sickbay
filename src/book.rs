@@ -124,7 +124,7 @@ mod tests {
     #[test]
     fn example_file_loads() {
         let b = parse_books(include_str!("../examples/returns.csv")).unwrap();
-        assert_eq!(b.len(), 20);
+        assert_eq!(b.len(), 21);
         assert_eq!(b[11].title, "Notes on Church Bells, Vol. 2");
         assert!(b[17].damage.is_empty());
     }
